@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
+<meta charset="UTF-8">
+
+
+<!-- CodeMirror CSS -->
+<link rel="stylesheet" 
+href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css"/>
+<link rel="stylesheet" 
+href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css"/>
+<link rel="stylesheet" 
+href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.7/beautify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.7/beautify-css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.7/beautify-html.min.js"></script>
+
+
+
+<title>Mini IDE</title>
+<style>
+
+html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden; /* scroll only editor */
+    background: #1e1e1e;
+}
+
+
+
+#editor {
+    flex: 1; /* editor fills remaining height */
+}
+
+#editorWrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+#menuAndTabs {
+    flex-shrink: 0; /* height fixed */
+}
+
+/* CodeMirror editor */
+.CodeMirror {
+    height: 100%;
+}
+
+
+/* Current line number highlight */
+.CodeMirror-activeline .CodeMirror-linenumber {
+    background: #3a3a3a !important;
+    color: #ffff88 !important; /* হালকা হলুদ */
+    border-radius: 3px;
+}
+
+/* Disable pinch zoom */
+#editor {
+    touch-action: pan-y; /* vertical scroll allowed, pinch disabled */
+    -ms-touch-action: pan-y;
+    overscroll-behavior: contain;
+    user-select: text;
+}
+
+
+/* Remove top gap */
+.CodeMirror-lines {
+    padding-top: 0 !important;
+}
+.CodeMirror pre {
+    padding-top: 0 !important;
+   margin-top: 0 !important;
+}
+
+
+
+
+
+    
+    /* -------------------------
+         🔹 MENU BAR (TOP)
+       -------------------------*/
+    #menuBar {
+        height: 40px;
+        background: #2a2a2a;
+        color: white;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 20px;
+        border-bottom: 1px solid #444;
+    }
+
+    .menu {
+        position: relative;
+        cursor: pointer;
+    }
+
+    .menu:hover .dropdown {
+        display: block;
+    }
+
+    .dropdown {
+        display: none;
+        position: absolute;
+        top: 40px;
+        left: 0;
+        background: #333;
+        border: 1px solid #555;
+        z-index: 999;
+    }
+
+    .dropdown div {
+        padding: 8px 20px;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .dropdown div:hover {
+        background: #444;
+    }
+
+    /* -------------------------
+         🔹 TABS BAR
+       -------------------------*/
+    #tabs {
+        display: flex;
+        background: #202020;
+        padding: 6px;
+        gap: 5px;
+        border-bottom: 1px solid #444;
+    }
+
+    .tab {
+    position: relative;
+    color: white;
+    padding: 6px 26px 6px 10px;
+    background: #333;
+    border-radius: 5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+}
+
+.tab.active {
+    background: #555;
+}
+
+.tab-close {
+    position: absolute;
+    right: 0px;
+    top: 30%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    opacity: 0.9;
+    cursor: pointer;
+}
+
+.tab-close:hover {
+    opacity: 1;
+    color: red;
+}
+
+
+
+  
+
+</style>
+</head>
+<body>
+
+
+<!-- Wrapper -->
+<div id="editorWrapper">
+
+    <!-- Menu + Tabs -->
+    <div id="menuAndTabs">
+        <!-- 🔵 MENU BAR -->
+        <div id="menuBar">
+            <div class="menu">
+                File
+                <div class="dropdown">
+                    <div onclick="newFile()">New File</div>
+                    <div onclick="saveFile()">Save</div>
+                    <div onclick="renameFile()">Rename</div>
+                    <div onclick="formatCode()">Format</div>
+                </div>
+            </div>
+            <div class="menu">
+                Edit
+                <div class="dropdown">
+                    <div onclick="undo()">Undo</div>
+                    <div onclick="redo()">Redo</div>
+                    <div onclick="toggleComment()">Toggle Comment</div>
+                </div>
+            </div>
+            <div class="menu">
+                View
+                <div class="dropdown">
+                    <div onclick="changeTheme()">Toggle Theme</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🔵 Tabs -->
+        <div id="tabs"></div>
+    </div>
+
+    <!-- 🔵 Editor -->
+    <textarea id="editor"></textarea>
+</div>
+
+
+
+
+<!-- CodeMirror Scripts -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/comment/comment.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/selection/active-line.min.js"></script>
+
+
+
+
+<script>
+
+
+
+
+
+// ------------------------
+//   File Data
+// ------------------------
+let files = [
+    {
+        name: "main.java",
+        code: "public class Main {\n    public static void main(String[] a){\n        System.out.println(\"Hello\");\n    }\n}" + "\n".repeat(50)
+    },
+];
+
+
+let currentTab = 0;
+let theme = "dracula";
+
+// ------------------------
+//   Editor Setup
+// ------------------------
+
+
+let editor = CodeMirror.fromTextArea(document.getElementById("editor"), {
+    lineNumbers: true,
+    mode: "text/x-java",
+    theme: theme,
+    tabSize: 4,
+    indentUnit: 4,
+    styleActiveLine: true   // ⭐ current line highlight
+});
+
+
+refreshTabs();
+
+editor.setValue(files[0].code);
+// ⭐ 30 টি নিচের খালি লাইন দেখাবে
+// ------------------------
+//   Menu Functions
+// ------------------------
+
+function undo() { editor.undo(); }
+function redo() { editor.redo(); }
+
+function toggleComment() { editor.toggleComment(); }
+
+function changeTheme() {
+    theme = (theme === "dracula") ? "eclipse" : "dracula";
+    editor.setOption("theme", theme);
+}
+
+
+// ------------------------
+//   File Actions
+// ------------------------
+
+function newFile() {
+    let name = "file" + (files.length + 1) + ".txt";
+   
+ files.push({ name: name, code: "\n".repeat(50) });
+        
+    switchTab(files.length - 1);
+}
+
+function saveFile() {
+    files[currentTab].code = editor.getValue();
+    alert("Saved!");
+}
+
+function renameFile() {
+    let newName = prompt("Enter new name:", files[currentTab].name);
+    if (!newName) return;
+    files[currentTab].name = newName;
+    refreshTabs();
+}
+
+// ------------------------
+//   Tabs
+// ------------------------
+
+function refreshTabs() {
+    let tabBar = document.getElementById("tabs");
+    tabBar.innerHTML = "";
+
+    files.forEach((f, i) => {
+        let tab = document.createElement("div");
+        tab.className = "tab" + (i === currentTab ? " active" : "");
+
+        // Tab content: file name + close button
+        tab.innerHTML = `
+            <span class="tab-name">${f.name}</span>
+            <span class="tab-close" style="margin-left:8px; cursor:pointer;">❌</span>
+        `;
+
+        // Switch Tab on name click
+        tab.querySelector(".tab-name").onclick = () => switchTab(i);
+
+        // Close Tab on ❌ click
+        tab.querySelector(".tab-close").onclick = (e) => {
+            e.stopPropagation(); // prevent switching tab
+
+            let removedIndex = i;
+            files.splice(i, 1); // remove file from array
+
+            // Adjust currentTab index
+            if (files.length === 0) {
+                files.push({ name: "untitled.txt", code: "\n".repeat(50) });
+                currentTab = 0;
+            } else {
+                if (removedIndex === currentTab) {
+                    currentTab = Math.max(0, removedIndex - 1);
+                } else if (removedIndex < currentTab) {
+                    currentTab--;
+                }
+            }
+
+let file = files[currentTab];
+    editor.setValue(file.code);
+    
+
+switchTab(currentTab);
+        };
+
+        tabBar.appendChild(tab);
+    });
+}
+
+
+
+function switchTab(i) {
+    files[currentTab].code = editor.getValue();
+    currentTab = i;
+    refreshTabs();
+
+    let file = files[i];
+
+    // Detect mode
+    if (file.name.endsWith(".json")) editor.setOption("mode", "application/json");
+    else if (file.name.endsWith(".java")) editor.setOption("mode", "text/x-java");
+    else if (file.name.endsWith(".py")) editor.setOption("mode", "python");
+    else editor.setOption("mode", "text/plain");
+
+    editor.setValue(file.code);
+
+
+}
+
+
+
+function formatCode() {
+    let mode = editor.getOption("mode");
+    let code = editor.getValue();
+
+    if (mode === "text/x-java") {
+        // Java-এর জন্য খুব basic indent
+        code = code.split("\n").map(line => line.trim()).join("\n");
+    } else if (mode === "application/json") {
+        try {
+            code = JSON.stringify(JSON.parse(code), null, 4);
+        } catch(e) {
+            alert("Invalid JSON!");
+            return;
+        }
+    } else if (mode === "text/javascript") {
+        code = js_beautify(code, { indent_size: 4 });
+    } else if (mode === "text/x-python") {
+        // Python simple: indent preserve, strip trailing spaces
+        code = code.split("\n").map(line => line.replace(/\s+$/,'')).join("\n");
+    } else {
+        code = code; // Plain text → leave
+    }
+
+    editor.setValue(code);
+}
+
+</script>
+
+
+
+<script>
+// MENU TOGGLE FIX
+document.querySelectorAll(".menu").forEach(menu => {
+
+    menu.addEventListener("click", function (e) {
+        e.stopPropagation();
+
+        let dropdown = this.querySelector(".dropdown");
+
+        // অন্য সব মেনু close
+        document.querySelectorAll(".dropdown").forEach(d => {
+            if (d !== dropdown) d.style.display = "none";
+        });
+
+        // toggle this
+        dropdown.style.display =
+            dropdown.style.display === "block" ? "none" : "block";
+    });
+
+});
+
+// বাইরে ক্লিক → সব মেনু close
+document.addEventListener("click", () => {
+    document.querySelectorAll(".dropdown")
+        .forEach(d => d.style.display = "none");
+}); 
+</script>
+
+
+
+</body>
+</html>
